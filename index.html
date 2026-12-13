@@ -33,8 +33,10 @@ section{background:var(--card);border-radius:18px;padding:18px;min-width:0}
 .nums b{display:block;font-size:36px;line-height:1.1;color:var(--acc)}
 ol{margin:0;padding-left:24px}
 li{padding:6px 0}
-li>p{display:flex;justify-content:space-between;gap:12px;margin:0 0 4px;overflow-wrap:anywhere}
+li>p{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 4px;overflow-wrap:anywhere}
+li>p b{flex:1;min-width:0}
 li>p span{text-align:right;white-space:nowrap}
+.cov{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--soft);flex-shrink:0;display:block}
 small{display:block;color:var(--dim)}
 li hr{height:4px;border:0;margin:0;border-radius:4px;background:var(--acc)}
 .bars{display:flex;align-items:flex-end;gap:1px;height:140px}
@@ -85,6 +87,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--soft);vertical-a
 <script>
 const $=s=>document.querySelector(s);
 const files=new Map();
+const artCache=new Map();
 let plays=[],lists=[],limit=200;
 const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const EN={trackName:'Track',track:'Track',artistName:'Artist',artist:'Artist',albumName:'Album',album:'Album',addedDate:'Date added',name:'Name',key:'Field',value:'Value',searchQuery:'Search query',searchTime:'Time',platform:'Platform'};
@@ -92,6 +95,25 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const num=n=>n.toLocaleString('en',{maximumFractionDigits:1});
 const dur=ms=>ms>=36e5?num(ms/36e5)+' hr':num(Math.round(ms/6e4))+' min';
 const two=n=>String(n).padStart(2,'0');
+const PLACEHOLDER="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%234d3850'/%3E%3Ccircle cx='20' cy='20' r='11' fill='none' stroke='%23cf9fbe' stroke-width='2'/%3E%3Ccircle cx='20' cy='20' r='3' fill='%23cf9fbe'/%3E%3C/svg%3E";
+
+async function fetchArt(term,entity){
+  const k=entity+'|'+term;
+  if(artCache.has(k))return artCache.get(k);
+  const p=fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=${entity}&limit=1`)
+    .then(r=>r.json())
+    .then(d=>d.results?.[0]?.artworkUrl100?.replace('100x100bb','200x200bb')||'')
+    .catch(()=>'');
+  artCache.set(k,p);
+  return p;
+}
+
+function loadCovers(){
+  document.querySelectorAll('img[data-q]').forEach(async img=>{
+    const url=await fetchArt(img.dataset.q,img.dataset.e);
+    if(url)img.src=url;
+  });
+}
 
 async function load(fl){
   const bad=[];
@@ -161,14 +183,18 @@ function inc(m,key,name,sub,ms,c){
   if(!o)m.set(key,o={name,sub,ms:0,n:0});
   o.ms+=ms;o.n+=c;
 }
-function top10(title,m){
+function top10(title,m,entity){
   const a=[...m.values()].sort((x,y)=>y.ms-x.ms).slice(0,10);
   if(!a.length)return'';
-  return `<section><h2>${title}</h2><ol>${a.map(o=>`<li><p><b>${esc(o.name)}<small>${esc(o.sub)}</small></b><span>${dur(o.ms)}<small>${num(o.n)} ${o.n===1?'play':'plays'}</small></span></p><hr style="width:${o.ms/(a[0].ms||1)*100}%"></li>`).join('')}</ol></section>`;
+  return `<section><h2>${title}</h2><ol>${a.map(o=>{
+    const q=o.sub?`${o.name}${o.sub}`:o.name;
+    const img=entity?`<img class="cov" src="${PLACEHOLDER}" data-q="${esc(q)}" data-e="${entity}" alt="">`:'';
+    return `<li><p>${img}<b>${esc(o.name)}<small>${esc(o.sub)}</small></b><span>${dur(o.ms)}<small>${num(o.n)}${o.n===1?'play':'plays'}</small></span></p><hr style="width:${o.ms/(a[0].ms||1)*100}%"></li>`;
+  }).join('')}</ol></section>`;
 }
 function bars(title,vals,labels){
   const max=Math.max(1,...vals);
-  return `<section class="wide"><h2>${title}</h2><div class="bars">${vals.map((v,i)=>`<i style="height:${v/max*100}%" data-t="${labels[i]}: ${dur(v)}" title="${labels[i]}: ${dur(v)}"></i>`).join('')}</div><div class="axis"><span>${labels[0]}</span><b class="cap"></b><span>${labels[labels.length-1]}</span></div></section>`;
+  return `<section class="wide"><h2>${title}</h2><div class="bars">${vals.map((v,i)=>`<i style="height:${v/max*100}%" data-t="${labels[i]}:${dur(v)}" title="${labels[i]}:${dur(v)}"></i>`).join('')}</div><div class="axis"><span>${labels[0]}</span><b class="cap"></b><span>${labels[labels.length-1]}</span></div></section>`;
 }
 function stats(){
   const y=$('#year').value;
@@ -185,41 +211,5 @@ function stats(){
   const keys=[...M.keys()],lo=Math.min(...keys),hi=Math.max(...keys);
   const months=Array.from({length:hi-lo+1},(_,i)=>lo+i);
   $('#out').innerHTML=`<section class="wide nums">${[[num(Math.round(ms/36e5)),'hours listened'],[num(n),'plays (over 30s)'],[num(A.size),'artists'],[num(T.size),'tracks']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</section>`
-    +top10('Top artists',A)+top10('Top tracks',T)+top10('Top podcasts and audiobooks',P)
-    +bars('By month',months.map(k=>M.get(k)||0),months.map(k=>MON[k%12]+' '+Math.floor(k/12)))
-    +bars('By hour of day',H,H.map((_,i)=>two(i)+':00'));
-}
-
-function table(){
-  const L=lists[$('#list').value];
-  if(!L)return;
-  const q=$('#q').value.toLocaleLowerCase('en');
-  const rows=q?L.rows.filter(o=>Object.values(o).join(' ').toLocaleLowerCase('en').includes(q)):L.rows;
-  const cols=[...new Set(L.rows.slice(0,100).flatMap(Object.keys))];
-  $('#count').textContent=num(rows.length)+' '+(rows.length===1?'record':'records');
-  $('#table').innerHTML=`<tr>${cols.map(c=>`<th>${esc(EN[c]||c)}</th>`).join('')}</tr>`+rows.slice(0,limit).map(o=>`<tr>${cols.map(c=>`<td>${esc(o[c])}</td>`).join('')}</tr>`).join('');
-  $('#more').hidden=rows.length<=limit;
-}
-function show(v){
-  for(const b of document.querySelectorAll('[data-v]')){
-    b.setAttribute('aria-pressed',b.dataset.v===v);
-    $('#'+b.dataset.v).hidden=b.dataset.v!==v;
-  }
-}
-
-$('#pick').onclick=$('#add').onclick=()=>$('#file').click();
-$('#file').onchange=e=>load(e.target.files).then(()=>e.target.value='');
-document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
-$('#year').onchange=stats;
-$('#list').onchange=$('#q').oninput=()=>{limit=200;table()};
-$('#more').onclick=()=>{limit+=200;table()};
-addEventListener('dragover',e=>{e.preventDefault();$('#disc').classList.add('over')});
-addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#disc').classList.remove('over')});
-addEventListener('drop',e=>{e.preventDefault();$('#disc').classList.remove('over');load(e.dataTransfer.files)});
-for(const ev of ['pointerover','click'])addEventListener(ev,e=>{
-  const t=e.target.dataset?.t;
-  if(t)e.target.closest('section').querySelector('.cap').textContent=t;
-});
-</script>
-</body>
-</html>
+    +top10('Top artists',A,'album')+top10('Top tracks',T,'song')+top10('Top podcasts and audiobooks',P,'podcast')
+    +bars('By month',months.map(k=>M.get(k)||0),months.map
