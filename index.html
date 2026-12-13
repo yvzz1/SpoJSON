@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpoJSON</title>
+<meta name="claude:search" content="SpoJSON, Spotify’dan indirilen JSON dosyalarını tarayıcıda okuyan koyu mürdüm tonlarında bir görüntüleyici (streaming history viewer). Dosyalar plak şeklindeki alana bırakılır; dinleme süresi, en çok dinlenenler, grafikler ve çalma listeleri görülür.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<style>
+:root{--bg:#291a2a;--card:#362437;--ink:#f3eaf1;--dim:#bda8bc;--acc:#cf9fbe;--soft:#4d3850;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:20px}
+header,nav,.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;font-weight:800;font-size:20px}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.02;margin:0 0 20px;font-weight:800}
+h2{font-size:20px;margin:0 0 12px}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--soft);border-radius:999px;padding:8px 18px}
+button{cursor:pointer;font-weight:600}
+button[aria-pressed=true]{background:var(--acc);color:var(--card)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:40px;align-items:center;padding:48px 0}
+.disc{width:min(360px,100%);aspect-ratio:1;border-radius:50%;margin:auto;display:grid;place-items:center;transition:transform .6s;background:conic-gradient(#0000 0 30deg,#fff2 55deg,#0000 80deg 210deg,#fff1 235deg,#0000 260deg),repeating-radial-gradient(circle,#160e17 0 3px,#3b293d 3px 4px)}
+.disc.over{transform:rotate(45deg) scale(1.04)}
+.disc button{width:46%;aspect-ratio:1;border:0;background:#b98aa8;color:#1f1220;font-weight:800;line-height:1.2;padding:10px}
+@media(prefers-reduced-motion:reduce){.disc{transition:none}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+section{background:var(--card);border-radius:18px;padding:18px;min-width:0}
+.wide{grid-column:1/-1}
+.nums{display:flex;flex-wrap:wrap;gap:16px 48px}
+.nums b{display:block;font-size:36px;line-height:1.1;color:var(--acc)}
+ol{margin:0;padding-left:24px}
+li{padding:6px 0}
+li>p{display:flex;justify-content:space-between;gap:12px;margin:0 0 4px;overflow-wrap:anywhere}
+li>p span{text-align:right;white-space:nowrap}
+small{display:block;color:var(--dim)}
+li hr{height:4px;border:0;margin:0;border-radius:4px;background:var(--acc)}
+.bars{display:flex;align-items:flex-end;gap:1px;height:140px}
+.bars i{flex:1;background:var(--acc);border-radius:3px 3px 0 0}
+.bars i:hover{background:#ecd0e0}
+.axis{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--soft);vertical-align:top}
+.tools{margin-bottom:10px}.tools>*{max-width:100%}
+#app>nav,#app>.grid{margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<header><span>SpoJSON</span><button id="add" hidden>Dosya ekle</button></header>
+<input id="file" type="file" multiple accept=".json,application/json" hidden>
+<p id="msg" role="status"></p>
+
+<div id="intro">
+  <div>
+    <h1>Spotify verini aç, ne dinlediğini gör</h1>
+    <ol>
+      <li>Spotify hesabının gizlilik bölümünden verilerini iste. Tüm geçmiş için genişletilmiş dinleme geçmişini seç.</li>
+      <li>E-postayla gelen zip dosyasını aç.</li>
+      <li>İçindeki .json dosyalarını (birden fazla olabilir) plağın üstüne bırak.</li>
+    </ol>
+    <small>Dosyaların tarayıcında okunur, hiçbir yere gönderilmez.</small>
+  </div>
+  <div class="disc" id="disc"><button id="pick">JSON dosyalarını seç</button></div>
+</div>
+
+<div id="app" hidden>
+  <nav><button data-v="sum">Özet</button><button data-v="all">Listeler</button></nav>
+  <div id="sum">
+    <div class="tools" style="margin-top:12px"><select id="year" aria-label="Yıl"></select></div>
+    <div class="grid" id="out"></div>
+  </div>
+  <div class="grid" id="all">
+    <section class="wide">
+      <div class="tools"><select id="list" aria-label="Liste"></select><input id="q" type="search" placeholder="Ara…" aria-label="Ara"><span id="count"></span></div>
+      <div class="scroll"><table id="table"></table></div>
+      <button id="more">Daha fazla göster</button>
+    </section>
+  </div>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const files=new Map();
+let plays=[],lists=[],limit=200;
+const MON='Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara'.split(' ');
+const TR={trackName:'Şarkı',track:'Şarkı',artistName:'Sanatçı',artist:'Sanatçı',albumName:'Albüm',album:'Albüm',addedDate:'Eklenme',name:'Ad',key:'Alan',value:'Değer',searchQuery:'Arama',searchTime:'Zaman',platform:'Platform'};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>n.toLocaleString('tr',{maximumFractionDigits:1});
+const dur=ms=>ms>=36e5?num(ms/36e5)+' sa':num(Math.round(ms/6e4))+' dk';
+const two=n=>String(n).padStart(2,'0');
+
+async function load(fl){
+  const bad=[];
+  for(const f of [...fl]){
+    try{
+      if(!/\.json$/i.test(f.name))throw 0;
+      const data=JSON.parse((await f.text()).replace(/^\uFEFF/,''));
+      if(!data||typeof data!=='object')throw 0;
+      files.set(f.name,data);
+    }catch(e){bad.push(f.name)}
+  }
+  build(bad);
+}
+
+function flat(o,out={}){
+  for(const [k,v] of Object.entries(o)){
+    if(/uris?$/i.test(k)||v===null||Array.isArray(v))continue;
+    typeof v==='object'?flat(v,out):out[k]=v;
+  }
+  return out;
+}
+function addList(title,arr){
+  if(arr&&arr.length)lists.push({title,rows:arr.map(x=>x&&typeof x==='object'?flat(x):{value:x})});
+}
+function other(name,data){
+  if(Array.isArray(data))return addList(name,data);
+  let found=false;
+  for(const [k,v] of Object.entries(data))if(Array.isArray(v)){
+    found=true;
+    if(v[0]&&Array.isArray(v[0].items))v.forEach(p=>addList('Çalma listesi: '+p.name,p.items));
+    else addList(name+' / '+k,v);
+  }
+  if(!found)addList(name,Object.entries(flat(data)).map(([key,value])=>({key,value})));
+}
+const play=(when,ms,track,artist,ep,show)=>({d:new Date(when),ms:+ms||0,t:track||ep||'',a:(track?artist:show||artist)||'Bilinmiyor',pod:!track&&!!(ep||show)});
+
+function build(bad){
+  const ext=[],basic=[];
+  lists=[];
+  for(const [name,data] of files){
+    const r0=Array.isArray(data)&&typeof data[0]==='object'&&data[0];
+    if(r0&&'ms_played' in r0)for(const r of data)ext.push(play(r.ts,r.ms_played,r.master_metadata_track_name,r.master_metadata_album_artist_name,r.episode_name||r.audiobook_chapter_title,r.episode_show_name||r.audiobook_title));
+    else if(r0&&'msPlayed' in r0)for(const r of data)basic.push(play(String(r.endTime).replace(' ','T')+'Z',r.msPlayed,r.trackName,r.artistName,r.episodeName,r.podcastName));
+    else other(name.replace(/\.json$/i,''),data);
+  }
+  plays=(ext.length?ext:basic).filter(x=>!isNaN(x.d)).sort((a,b)=>b.d-a.d);
+  const notes=[];
+  if(bad.length)notes.push('Okunamadı: '+bad.join(', ')+'. Geçerli .json dosyaları seç; zip ise önce aç.');
+  if(ext.length&&basic.length)notes.push('İki geçmiş biçimi yüklendi. Çift saymamak için yalnızca genişletilmiş geçmiş kullanıldı.');
+  if(files.size)notes.unshift(files.size+' dosya yüklü.');
+  $('#msg').textContent=notes.join(' ');
+  if(plays.length)lists.unshift({title:'Dinleme geçmişi',rows:plays.map(({d,t,a,ms})=>({'Tarih':`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,'Şarkı / bölüm':t,'Sanatçı / yayın':a,'Süre':`${Math.floor(ms/6e4)}:${two(Math.floor(ms/1000)%60)}`}))});
+  if(!lists.length)return;
+  $('#intro').hidden=true;$('#app').hidden=false;$('#add').hidden=false;
+  const years=[...new Set(plays.map(x=>x.d.getFullYear()))];
+  $('#year').innerHTML='<option value="">Tüm zamanlar</option>'+years.map(y=>`<option>${y}</option>`).join('');
+  $('#list').innerHTML=lists.map((l,i)=>`<option value="${i}">${esc(l.title)}</option>`).join('');
+  $('[data-v=sum]').hidden=!plays.length;
+  limit=200;
+  if(plays.length)stats();
+  table();
+  show(plays.length?'sum':'all');
+}
+
+function inc(m,key,name,sub,ms,c){
+  let o=m.get(key);
+  if(!o)m.set(key,o={name,sub,ms:0,n:0});
+  o.ms+=ms;o.n+=c;
+}
+function top10(title,m){
+  const a=[...m.values()].sort((x,y)=>y.ms-x.ms).slice(0,10);
+  if(!a.length)return'';
+  return `<section><h2>${title}</h2><ol>${a.map(o=>`<li><p><b>${esc(o.name)}<small>${esc(o.sub)}</small></b><span>${dur(o.ms)}<small>${num(o.n)} kez</small></span></p><hr style="width:${o.ms/(a[0].ms||1)*100}%"></li>`).join('')}</ol></section>`;
+}
+function bars(title,vals,labels){
+  const max=Math.max(1,...vals);
+  return `<section class="wide"><h2>${title}</h2><div class="bars">${vals.map((v,i)=>`<i style="height:${v/max*100}%" data-t="${labels[i]}: ${dur(v)}" title="${labels[i]}: ${dur(v)}"></i>`).join('')}</div><div class="axis"><span>${labels[0]}</span><b class="cap"></b><span>${labels[labels.length-1]}</span></div></section>`;
+}
+function stats(){
+  const y=$('#year').value;
+  const A=new Map(),T=new Map(),P=new Map(),M=new Map(),H=Array(24).fill(0);
+  let ms=0,n=0;
+  for(const x of plays){
+    const yr=x.d.getFullYear();
+    if(y&&yr!=y)continue;
+    const c=x.ms>=30000?1:0,mo=yr*12+x.d.getMonth();
+    ms+=x.ms;n+=c;H[x.d.getHours()]+=x.ms;M.set(mo,(M.get(mo)||0)+x.ms);
+    if(x.pod)inc(P,x.a,x.a,'',x.ms,c);
+    else if(x.t){inc(A,x.a,x.a,'',x.ms,c);inc(T,x.t+'|'+x.a,x.t,x.a,x.ms,c)}
+  }
+  const keys=[...M.keys()],lo=Math.min(...keys),hi=Math.max(...keys);
+  const months=Array.from({length:hi-lo+1},(_,i)=>lo+i);
+  $('#out').innerHTML=`<section class="wide nums">${[[num(Math.round(ms/36e5)),'saat dinleme'],[num(n),'dinleme (30 sn üstü)'],[num(A.size),'sanatçı'],[num(T.size),'şarkı']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</section>`
+    +top10('En çok dinlenen sanatçılar',A)+top10('En çok dinlenen şarkılar',T)+top10('En çok dinlenen podcast ve kitaplar',P)
+    +bars('Aylara göre',months.map(k=>M.get(k)||0),months.map(k=>MON[k%12]+' '+Math.floor(k/12)))
+    +bars('Günün saatlerine göre',H,H.map((_,i)=>two(i)+':00'));
+}
+
+function table(){
+  const L=lists[$('#list').value];
+  if(!L)return;
+  const q=$('#q').value.toLocaleLowerCase('tr');
+  const rows=q?L.rows.filter(o=>Object.values(o).join(' ').toLocaleLowerCase('tr').includes(q)):L.rows;
+  const cols=[...new Set(L.rows.slice(0,100).flatMap(Object.keys))];
+  $('#count').textContent=num(rows.length)+' kayıt';
+  $('#table').innerHTML=`<tr>${cols.map(c=>`<th>${esc(TR[c]||c)}</th>`).join('')}</tr>`+rows.slice(0,limit).map(o=>`<tr>${cols.map(c=>`<td>${esc(o[c])}</td>`).join('')}</tr>`).join('');
+  $('#more').hidden=rows.length<=limit;
+}
+function show(v){
+  for(const b of document.querySelectorAll('[data-v]')){
+    b.setAttribute('aria-pressed',b.dataset.v===v);
+    $('#'+b.dataset.v).hidden=b.dataset.v!==v;
+  }
+}
+
+$('#pick').onclick=$('#add').onclick=()=>$('#file').click();
+$('#file').onchange=e=>load(e.target.files).then(()=>e.target.value='');
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#year').onchange=stats;
+$('#list').onchange=$('#q').oninput=()=>{limit=200;table()};
+$('#more').onclick=()=>{limit+=200;table()};
+addEventListener('dragover',e=>{e.preventDefault();$('#disc').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#disc').classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();$('#disc').classList.remove('over');load(e.dataTransfer.files)});
+for(const ev of ['pointerover','click'])addEventListener(ev,e=>{
+  const t=e.target.dataset?.t;
+  if(t)e.target.closest('section').querySelector('.cap').textContent=t;
+});
+</script>
+</body>
+</html>
