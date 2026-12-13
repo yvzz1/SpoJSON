@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SpoJSON</title>
-<meta name="claude:search" content="SpoJSON, Spotify’dan indirilen JSON dosyalarını tarayıcıda okuyan koyu mürdüm tonlarında bir görüntüleyici (streaming history viewer). Dosyalar plak şeklindeki alana bırakılır; dinleme süresi, en çok dinlenenler, grafikler ve çalma listeleri görülür.">
+<meta name="claude:search" content="SpoJSON, a dark plum streaming history viewer that reads JSON files exported from Spotify right in your browser. Drop files onto the vinyl-like area to see listening time, top items, charts, and lists.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
 <style>
 :root{--bg:#291a2a;--card:#362437;--ink:#f3eaf1;--dim:#bda8bc;--acc:#cf9fbe;--soft:#4d3850;color-scheme:dark}
@@ -50,34 +50,34 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--soft);vertical-a
 </head>
 <body>
 <main>
-<header><span>SpoJSON</span><button id="add" hidden>Dosya ekle</button></header>
+<header><span>SpoJSON</span><button id="add" hidden>Add files</button></header>
 <input id="file" type="file" multiple accept=".json,application/json" hidden>
 <p id="msg" role="status"></p>
 
 <div id="intro">
   <div>
-    <h1>Spotify verini aç, ne dinlediğini gör</h1>
+    <h1>Open your Spotify data, see what you listen to</h1>
     <ol>
-      <li>Spotify hesabının gizlilik bölümünden verilerini iste. Tüm geçmiş için genişletilmiş dinleme geçmişini seç.</li>
-      <li>E-postayla gelen zip dosyasını aç.</li>
-      <li>İçindeki .json dosyalarını (birden fazla olabilir) plağın üstüne bırak.</li>
+      <li>Request your data from your Spotify account's privacy settings. Choose extended streaming history for your full history.</li>
+      <li>Extract the zip file sent by email.</li>
+      <li>Drop the .json files inside (you can select multiple) onto the record.</li>
     </ol>
-    <small>Dosyaların tarayıcında okunur, hiçbir yere gönderilmez.</small>
+    <small>Your files are read in your browser and never uploaded anywhere.</small>
   </div>
-  <div class="disc" id="disc"><button id="pick">JSON dosyalarını seç</button></div>
+  <div class="disc" id="disc"><button id="pick">Select JSON files</button></div>
 </div>
 
 <div id="app" hidden>
-  <nav><button data-v="sum">Özet</button><button data-v="all">Listeler</button></nav>
+  <nav><button data-v="sum">Summary</button><button data-v="all">Lists</button></nav>
   <div id="sum">
-    <div class="tools" style="margin-top:12px"><select id="year" aria-label="Yıl"></select></div>
+    <div class="tools" style="margin-top:12px"><select id="year" aria-label="Year"></select></div>
     <div class="grid" id="out"></div>
   </div>
   <div class="grid" id="all">
     <section class="wide">
-      <div class="tools"><select id="list" aria-label="Liste"></select><input id="q" type="search" placeholder="Ara…" aria-label="Ara"><span id="count"></span></div>
+      <div class="tools"><select id="list" aria-label="List"></select><input id="q" type="search" placeholder="Search…" aria-label="Search"><span id="count"></span></div>
       <div class="scroll"><table id="table"></table></div>
-      <button id="more">Daha fazla göster</button>
+      <button id="more">Show more</button>
     </section>
   </div>
 </div>
@@ -86,11 +86,11 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--soft);vertical-a
 const $=s=>document.querySelector(s);
 const files=new Map();
 let plays=[],lists=[],limit=200;
-const MON='Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara'.split(' ');
-const TR={trackName:'Şarkı',track:'Şarkı',artistName:'Sanatçı',artist:'Sanatçı',albumName:'Albüm',album:'Albüm',addedDate:'Eklenme',name:'Ad',key:'Alan',value:'Değer',searchQuery:'Arama',searchTime:'Zaman',platform:'Platform'};
+const MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const EN={trackName:'Track',track:'Track',artistName:'Artist',artist:'Artist',albumName:'Album',album:'Album',addedDate:'Date added',name:'Name',key:'Field',value:'Value',searchQuery:'Search query',searchTime:'Time',platform:'Platform'};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const num=n=>n.toLocaleString('tr',{maximumFractionDigits:1});
-const dur=ms=>ms>=36e5?num(ms/36e5)+' sa':num(Math.round(ms/6e4))+' dk';
+const num=n=>n.toLocaleString('en',{maximumFractionDigits:1});
+const dur=ms=>ms>=36e5?num(ms/36e5)+' hr':num(Math.round(ms/6e4))+' min';
 const two=n=>String(n).padStart(2,'0');
 
 async function load(fl){
@@ -121,12 +121,12 @@ function other(name,data){
   let found=false;
   for(const [k,v] of Object.entries(data))if(Array.isArray(v)){
     found=true;
-    if(v[0]&&Array.isArray(v[0].items))v.forEach(p=>addList('Çalma listesi: '+p.name,p.items));
+    if(v[0]&&Array.isArray(v[0].items))v.forEach(p=>addList('Playlist: '+p.name,p.items));
     else addList(name+' / '+k,v);
   }
   if(!found)addList(name,Object.entries(flat(data)).map(([key,value])=>({key,value})));
 }
-const play=(when,ms,track,artist,ep,show)=>({d:new Date(when),ms:+ms||0,t:track||ep||'',a:(track?artist:show||artist)||'Bilinmiyor',pod:!track&&!!(ep||show)});
+const play=(when,ms,track,artist,ep,show)=>({d:new Date(when),ms:+ms||0,t:track||ep||'',a:(track?artist:show||artist)||'Unknown',pod:!track&&!!(ep||show)});
 
 function build(bad){
   const ext=[],basic=[];
@@ -139,15 +139,15 @@ function build(bad){
   }
   plays=(ext.length?ext:basic).filter(x=>!isNaN(x.d)).sort((a,b)=>b.d-a.d);
   const notes=[];
-  if(bad.length)notes.push('Okunamadı: '+bad.join(', ')+'. Geçerli .json dosyaları seç; zip ise önce aç.');
-  if(ext.length&&basic.length)notes.push('İki geçmiş biçimi yüklendi. Çift saymamak için yalnızca genişletilmiş geçmiş kullanıldı.');
-  if(files.size)notes.unshift(files.size+' dosya yüklü.');
+  if(bad.length)notes.push('Could not read: '+bad.join(', ')+'. Select valid .json files; if it is a zip, extract it first.');
+  if(ext.length&&basic.length)notes.push('Both history formats were loaded. Only extended streaming history was used to avoid double counting.');
+  if(files.size)notes.unshift(files.size+(files.size===1?' file':' files')+' loaded.');
   $('#msg').textContent=notes.join(' ');
-  if(plays.length)lists.unshift({title:'Dinleme geçmişi',rows:plays.map(({d,t,a,ms})=>({'Tarih':`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,'Şarkı / bölüm':t,'Sanatçı / yayın':a,'Süre':`${Math.floor(ms/6e4)}:${two(Math.floor(ms/1000)%60)}`}))});
+  if(plays.length)lists.unshift({title:'Streaming history',rows:plays.map(({d,t,a,ms})=>({'Date':`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,'Track / episode':t,'Artist / show':a,'Duration':`${Math.floor(ms/6e4)}:${two(Math.floor(ms/1000)%60)}`}))});
   if(!lists.length)return;
   $('#intro').hidden=true;$('#app').hidden=false;$('#add').hidden=false;
   const years=[...new Set(plays.map(x=>x.d.getFullYear()))];
-  $('#year').innerHTML='<option value="">Tüm zamanlar</option>'+years.map(y=>`<option>${y}</option>`).join('');
+  $('#year').innerHTML='<option value="">All time</option>'+years.map(y=>`<option>${y}</option>`).join('');
   $('#list').innerHTML=lists.map((l,i)=>`<option value="${i}">${esc(l.title)}</option>`).join('');
   $('[data-v=sum]').hidden=!plays.length;
   limit=200;
@@ -164,7 +164,7 @@ function inc(m,key,name,sub,ms,c){
 function top10(title,m){
   const a=[...m.values()].sort((x,y)=>y.ms-x.ms).slice(0,10);
   if(!a.length)return'';
-  return `<section><h2>${title}</h2><ol>${a.map(o=>`<li><p><b>${esc(o.name)}<small>${esc(o.sub)}</small></b><span>${dur(o.ms)}<small>${num(o.n)} kez</small></span></p><hr style="width:${o.ms/(a[0].ms||1)*100}%"></li>`).join('')}</ol></section>`;
+  return `<section><h2>${title}</h2><ol>${a.map(o=>`<li><p><b>${esc(o.name)}<small>${esc(o.sub)}</small></b><span>${dur(o.ms)}<small>${num(o.n)} ${o.n===1?'play':'plays'}</small></span></p><hr style="width:${o.ms/(a[0].ms||1)*100}%"></li>`).join('')}</ol></section>`;
 }
 function bars(title,vals,labels){
   const max=Math.max(1,...vals);
@@ -184,20 +184,20 @@ function stats(){
   }
   const keys=[...M.keys()],lo=Math.min(...keys),hi=Math.max(...keys);
   const months=Array.from({length:hi-lo+1},(_,i)=>lo+i);
-  $('#out').innerHTML=`<section class="wide nums">${[[num(Math.round(ms/36e5)),'saat dinleme'],[num(n),'dinleme (30 sn üstü)'],[num(A.size),'sanatçı'],[num(T.size),'şarkı']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</section>`
-    +top10('En çok dinlenen sanatçılar',A)+top10('En çok dinlenen şarkılar',T)+top10('En çok dinlenen podcast ve kitaplar',P)
-    +bars('Aylara göre',months.map(k=>M.get(k)||0),months.map(k=>MON[k%12]+' '+Math.floor(k/12)))
-    +bars('Günün saatlerine göre',H,H.map((_,i)=>two(i)+':00'));
+  $('#out').innerHTML=`<section class="wide nums">${[[num(Math.round(ms/36e5)),'hours listened'],[num(n),'plays (over 30s)'],[num(A.size),'artists'],[num(T.size),'tracks']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</section>`
+    +top10('Top artists',A)+top10('Top tracks',T)+top10('Top podcasts and audiobooks',P)
+    +bars('By month',months.map(k=>M.get(k)||0),months.map(k=>MON[k%12]+' '+Math.floor(k/12)))
+    +bars('By hour of day',H,H.map((_,i)=>two(i)+':00'));
 }
 
 function table(){
   const L=lists[$('#list').value];
   if(!L)return;
-  const q=$('#q').value.toLocaleLowerCase('tr');
-  const rows=q?L.rows.filter(o=>Object.values(o).join(' ').toLocaleLowerCase('tr').includes(q)):L.rows;
+  const q=$('#q').value.toLocaleLowerCase('en');
+  const rows=q?L.rows.filter(o=>Object.values(o).join(' ').toLocaleLowerCase('en').includes(q)):L.rows;
   const cols=[...new Set(L.rows.slice(0,100).flatMap(Object.keys))];
-  $('#count').textContent=num(rows.length)+' kayıt';
-  $('#table').innerHTML=`<tr>${cols.map(c=>`<th>${esc(TR[c]||c)}</th>`).join('')}</tr>`+rows.slice(0,limit).map(o=>`<tr>${cols.map(c=>`<td>${esc(o[c])}</td>`).join('')}</tr>`).join('');
+  $('#count').textContent=num(rows.length)+' '+(rows.length===1?'record':'records');
+  $('#table').innerHTML=`<tr>${cols.map(c=>`<th>${esc(EN[c]||c)}</th>`).join('')}</tr>`+rows.slice(0,limit).map(o=>`<tr>${cols.map(c=>`<td>${esc(o[c])}</td>`).join('')}</tr>`).join('');
   $('#more').hidden=rows.length<=limit;
 }
 function show(v){
